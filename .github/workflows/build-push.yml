@@ -25,4 +25,4 @@ jobs:
           short=$(echo "$GITHUB_SHA" | cut -c1-7)
           docker buildx build --push \
             --build-arg APP_VERSION="$short" \
-            --tag "$ECR_REGISTRY/lab${LAB_NO}-other:${short}" .
+            --tag "$ECR_REGISTRY/lab${LAB_NO}-app:${short}" .
