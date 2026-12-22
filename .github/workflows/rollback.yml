@@ -1,0 +1,56 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_color:
+        description: Rollback target color
+        required: true
+        default: blue
+        type: choice
+        options: [blue, green]
+      reason:
+        description: Rollback reason
+        required: true
+        default: manual-rollback
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-northeast-2
+      - name: Switch ALB listeners back
+        env:
+          LAB_NO: ${{ vars.LAB_NO }}
+          TARGET: ${{ inputs.target_color }}
+        run: |
+          set -euo pipefail
+          OTHER=$([ "$TARGET" = "blue" ] && echo green || echo blue)
+          TARGET_TG=$(aws elbv2 describe-target-groups --names "lab${LAB_NO}-${TARGET}-tg" --query 'TargetGroups[0].TargetGroupArn' --output text)
+          OTHER_TG=$(aws elbv2 describe-target-groups --names "lab${LAB_NO}-${OTHER}-tg" --query 'TargetGroups[0].TargetGroupArn' --output text)
+          aws elbv2 wait target-in-service --target-group-arn "$TARGET_TG"
+          ALB_ARN=$(aws elbv2 describe-load-balancers --names "lab${LAB_NO}-deploy-alb" --query 'LoadBalancers[0].LoadBalancerArn' --output text)
+          L80=$(aws elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" --query 'Listeners[?Port==`80`].ListenerArn' --output text)
+          L8080=$(aws elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" --query 'Listeners[?Port==`8080`].ListenerArn' --output text)
+          aws elbv2 modify-listener --listener-arn "$L80" --default-actions Type=forward,TargetGroupArn="$TARGET_TG"
+          aws elbv2 modify-listener --listener-arn "$L8080" --default-actions Type=forward,TargetGroupArn="$OTHER_TG"
+      - name: Write summary
+        if: always()
+        env:
+          TARGET: ${{ inputs.target_color }}
+          REASON: ${{ inputs.reason }}
+          RESULT: ${{ job.status }}
+        run: |
+          echo "| 항목 | 값 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          printf '| 복구 대상 | %s |\n' "$TARGET" >> "$GITHUB_STEP_SUMMARY"
+          printf '| 사유 | %s |\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
+          printf '| 결과 | %s |\n' "$RESULT" >> "$GITHUB_STEP_SUMMARY"
