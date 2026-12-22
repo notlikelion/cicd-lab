@@ -1,4 +1,4 @@
-// lab build 2
+// lab build 2 arm
 const http = require("node:http");
 const os = require("node:os");
 
