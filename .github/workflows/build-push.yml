@@ -16,3 +16,15 @@ jobs:
           aws-region: ap-northeast-2
           mask-aws-account-id: true
       - run: aws sts get-caller-identity
+      - id: login
+        uses: aws-actions/amazon-ecr-login@v2.1.7
+      - uses: docker/setup-buildx-action@v4.4.1
+      - env:
+          ECR_REGISTRY: ${{ steps.login.outputs.registry }}
+          LAB_NO: ${{ vars.LAB_NO }}
+        run: |
+          short=$(echo "$GITHUB_SHA" | cut -c1-7)
+          docker buildx build --push \
+            --provenance=false \
+            --build-arg APP_VERSION="$short" \
+            --tag "$ECR_REGISTRY/lab${LAB_NO}-app:${short}" .
