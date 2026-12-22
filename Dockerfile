@@ -1,4 +1,4 @@
-FROM node:24-slim
+FROM node:24
 WORKDIR /app
 COPY app/server.js ./server.js
 ARG APP_VERSION=dev
