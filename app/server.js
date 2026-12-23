@@ -4,6 +4,7 @@ const os = require("node:os");
 
 const VERSION = process.env.APP_VERSION ?? "dev";
 
+// 커밋을 위한 아무말
 function message() {
   return `hello ${VERSION} ${os.hostname()}`;
 }
